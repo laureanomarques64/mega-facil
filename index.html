@@ -160,7 +160,7 @@ function renderSavedGames() {
     const recover = document.createElement('button');
     recover.textContent = 'Recuperar';
     recover.onclick = () => {
-      games.value = game;
+      games.value = String(game).trim().split(/[-,\s;]+/).map(Number).join(' ');
       results.innerHTML = '';
       document.getElementById('check').scrollIntoView({behavior:'smooth'});
       status.textContent = 'Jogo ' + (index + 1) + ' recuperado!';

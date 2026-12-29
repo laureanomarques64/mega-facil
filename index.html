@@ -149,7 +149,9 @@ function renderSavedGames() {
 
     const numbers = document.createElement('p');
     numbers.className = 'saved-numbers';
-    numbers.textContent = formatGame(parseLines(game)[0]);
+    numbers.textContent = formatGame(
+  String(game).trim().split(/[-,\s;]+/).map(Number)
+);
     box.appendChild(numbers);
 
     const actions = document.createElement('div');

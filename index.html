@@ -29,6 +29,7 @@ button.danger{background:#f9e8e8;color:#a12626}
 .ball{display:inline-flex;width:37px;height:37px;border-radius:50%;align-items:center;justify-content:center;background:#e8eee9;margin:3px;font-weight:bold}
 .ball.hit{background:#16834e;color:white}
 .result,.saved-game{border:1px solid #dce6df;border-radius:12px;padding:13px;margin-top:12px}
+
 .result.prize4{
 background:#dceeff;
 border:2px solid #5b9bd5;
@@ -40,29 +41,47 @@ border:2px solid #d6ad32;
 }
 
 .result.prize6{
-  background:#d00000;
-  border:3px solid #990000;
-  color:#ffffff;
+background:#d00000;
+border:3px solid #990000;
+color:#ffffff;
 }
 
 .result.prize6 strong,
 .result.prize6 .small{
-  color:#ffffff;
+color:#ffffff;
 }
 
 .result.prize6 .ball{
-  background:#ffffff;
-  color:#990000;
+background:#ffffff;
+color:#990000;
 }
 
 .result.prize6 .ball.hit{
-  background:#700000;
-  color:#ffffff;
-}.saved-numbers{font-weight:bold;line-height:1.9;letter-spacing:1px;overflow-wrap:anywhere}
+background:#700000;
+color:#ffffff;
+}
+
+.saved-numbers{font-weight:bold;line-height:1.9;letter-spacing:1px;overflow-wrap:anywhere}
 .saved-actions{display:flex;gap:8px}
 .saved-actions button{flex:1}
 .empty{text-align:center;padding:15px;color:#66776b;font-size:14px}
 footer{text-align:center;padding:20px;color:#68766c;font-size:12px}
+
+.legend{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:13px;font-size:13px;font-weight:bold}
+.legend span{background:#ffffff20;border:1px solid #ffffff55;border-radius:20px;padding:6px 9px}
+
+.saved-card details>summary{font-size:18px;font-weight:bold;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.saved-card details>summary::-webkit-details-marker{display:none}
+.saved-card details>summary::after{content:"＋";font-size:22px}
+.saved-card details[open]>summary::after{content:"−"}
+.count{font-size:13px;font-weight:normal;color:#66776b}
+.select-all-label{display:flex;align-items:center;gap:9px;margin:12px 0;font-size:14px;font-weight:bold}
+.select-all-label input,.game-select{width:20px;height:20px;margin:0;accent-color:#16834e}
+.saved-game-top{display:flex;align-items:center;gap:10px}
+.saved-game-top strong{flex:1}
+.game-select{flex:0 0 auto}
+.saved-game .saved-actions button{margin-top:5px}
+button:disabled{opacity:.45;cursor:not-allowed}
 </style>
 </head>
 
@@ -70,6 +89,11 @@ footer{text-align:center;padding:20px;color:#68766c;font-size:12px}
 <header>
 <h1>🍀 MEGA FÁCIL</h1>
 <p>Seus jogos conferidos com facilidade!</p>
+<div class="legend" aria-label="Legenda de acertos">
+<span>🔵 4 acertos</span>
+<span>🟡 5 acertos</span>
+<span>🔴 6 acertos</span>
+</div>
 </header>
 
 <main>
@@ -81,11 +105,18 @@ footer{text-align:center;padding:20px;color:#68766c;font-size:12px}
 <p class="small" id="status">Seus jogos ficam salvos neste aparelho.</p>
 </section>
 
-<section class="card">
-<h2>📂 Meus jogos salvos</h2>
-<p class="small">Recupere ou exclua qualquer jogo salvo.</p>
+<section class="card saved-card">
+<details id="savedPanel">
+<summary>📂 Meus jogos salvos <span id="savedCount" class="count"></span></summary>
+<p class="small">Marque os jogos que deseja recuperar. Você pode escolher quantos quiser.</p>
+<label class="select-all-label">
+<input type="checkbox" id="selectAll">
+Selecionar todos
+</label>
 <div id="savedList"></div>
-<button class="secondary" id="loadAll">Recuperar todos os jogos</button>
+<button id="recoverSelected">Recuperar jogos selecionados</button>
+<p class="small" id="selectionStatus" aria-live="polite"></p>
+</details>
 </section>
 
 <section class="card">
@@ -117,231 +148,264 @@ const savedList = document.getElementById('savedList');
 const status = document.getElementById('status');
 const STORAGE_KEY = 'megaJogosLista';
 
-// Lê dezenas aceitando espaço, vírgula, ponto e vírgula ou hífen.
 function parseGame(text) {
-  return String(text).trim()
-    .split(/[-,\s;]+/)
-    .filter(Boolean)
-    .map(Number);
+return String(text).trim()
+.split(/[-,\s;]+/)
+.filter(Boolean)
+.map(Number);
 }
 
 function validGame(game) {
-  return game.length >= 6 &&
-    game.length <= 20 &&
-    game.every(n => Number.isInteger(n) && n >= 1 && n <= 60) &&
-    new Set(game).size === game.length;
+return game.length >= 6 &&
+game.length <= 20 &&
+game.every(n => Number.isInteger(n) && n >= 1 && n <= 60) &&
+new Set(game).size === game.length;
 }
 
 function formatGame(game) {
-  return game.map(n => String(n).padStart(2, '0')).join(' - ');
+return game.map(n => String(n).padStart(2, '0')).join(' - ');
 }
 
-// Recupera os jogos já gravados, inclusive os da versão anterior.
 let savedGames;
 try {
-  savedGames = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+savedGames = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
 } catch(e) {
-  savedGames = null;
+savedGames = null;
 }
 
 if (!Array.isArray(savedGames)) {
-  const oldGames = localStorage.getItem('megaJogos') || '';
-  savedGames = oldGames.trim()
-    ? oldGames.trim().split(/\n/).filter(Boolean)
-    : [];
+const oldGames = localStorage.getItem('megaJogos') || '';
+savedGames = oldGames.trim()
+? oldGames.trim().split(/\n/).filter(Boolean)
+: [];
 }
 
-// Normaliza os jogos antigos e preserva apenas apostas válidas.
 savedGames = savedGames
-  .map(item => parseGame(item))
-  .filter(validGame)
-  .map(formatGame);
+.map(item => parseGame(item))
+.filter(validGame)
+.map(formatGame);
 
 function saveStorage() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(savedGames));
+localStorage.setItem(STORAGE_KEY, JSON.stringify(savedGames));
 }
 
 saveStorage();
 
 function parseLines(text) {
-  return text.trim().split(/\n/)
-    .filter(line => line.trim())
-    .map(parseGame);
+return text.trim().split(/\n/)
+.filter(line => line.trim())
+.map(parseGame);
+}
+
+function updateSelectionControls() {
+const selected = savedList.querySelectorAll('.game-select:checked').length;
+const total = savedGames.length;
+const selectAll = document.getElementById('selectAll');
+const recoverSelected = document.getElementById('recoverSelected');
+
+selectAll.checked = total > 0 && selected === total;
+selectAll.indeterminate = selected > 0 && selected < total;
+selectAll.disabled = total === 0;
+recoverSelected.disabled = selected === 0;
+document.getElementById('selectionStatus').textContent =
+selected + ' jogo(s) selecionado(s).';
 }
 
 function renderSavedGames() {
-  savedList.innerHTML = '';
+savedList.innerHTML = '';
+document.getElementById('savedCount').textContent =
+'(' + savedGames.length + ')';
 
-  if (!savedGames.length) {
-    const empty = document.createElement('div');
-    empty.className = 'empty';
-    empty.textContent = 'Você ainda não possui jogos salvos.';
-    savedList.appendChild(empty);
-    return;
-  }
-
-  savedGames.forEach((game, index) => {
-    const box = document.createElement('div');
-    box.className = 'saved-game';
-
-    const title = document.createElement('strong');
-    title.textContent = 'Jogo ' + (index + 1);
-    box.appendChild(title);
-
-    const numbers = document.createElement('p');
-    numbers.className = 'saved-numbers';
-    numbers.textContent = formatGame(parseGame(game));
-    box.appendChild(numbers);
-
-    const actions = document.createElement('div');
-    actions.className = 'saved-actions';
-
-    const recover = document.createElement('button');
-    recover.textContent = 'Recuperar';
-    recover.onclick = () => {
-      games.value = formatGame(parseGame(game));
-      results.innerHTML = '';
-      status.textContent = 'Jogo ' + (index + 1) + ' recuperado!';
-      document.getElementById('check').scrollIntoView({behavior:'smooth'});
-    };
-
-    const remove = document.createElement('button');
-    remove.textContent = 'Excluir';
-    remove.className = 'danger';
-    remove.onclick = () => {
-      if (confirm('Deseja excluir este jogo salvo?')) {
-        savedGames.splice(index, 1);
-        saveStorage();
-        renderSavedGames();
-        status.textContent = 'Jogo excluído.';
-      }
-    };
-
-    actions.appendChild(recover);
-    actions.appendChild(remove);
-    box.appendChild(actions);
-    savedList.appendChild(box);
-  });
+if (!savedGames.length) {
+const empty = document.createElement('div');
+empty.className = 'empty';
+empty.textContent = 'Você ainda não possui jogos salvos.';
+savedList.appendChild(empty);
+updateSelectionControls();
+return;
 }
 
-document.getElementById('save').onclick = () => {
-  const list = parseLines(games.value);
+savedGames.forEach((game, index) => {
+const box = document.createElement('div');
+box.className = 'saved-game';
+box.dataset.index = index;
 
-  if (!list.length || list.some(game => !validGame(game))) {
-    alert('Cada jogo deve ter de 6 a 20 dezenas diferentes, entre 01 e 60.');
-    return;
-  }
+const top = document.createElement('div');
+top.className = 'saved-game-top';
 
-  let added = 0;
+const select = document.createElement('input');
+select.type = 'checkbox';
+select.className = 'game-select';
+select.setAttribute('aria-label', 'Selecionar jogo ' + (index + 1));
+select.addEventListener('change', updateSelectionControls);
+top.appendChild(select);
 
-  list.forEach(game => {
-    const formatted = formatGame(game);
-    if (!savedGames.includes(formatted)) {
-      savedGames.push(formatted);
-      added++;
-    }
-  });
+const title = document.createElement('strong');
+title.textContent = 'Jogo ' + (index + 1);
+top.appendChild(title);
+box.appendChild(top);
 
-  saveStorage();
-  renderSavedGames();
-  status.textContent = added
-    ? added + ' jogo(s) salvo(s) com sucesso!'
-    : 'Esses jogos já estavam salvos!';
+const numbers = document.createElement('p');
+numbers.className = 'saved-numbers';
+numbers.textContent = formatGame(parseGame(game));
+box.appendChild(numbers);
+
+const actions = document.createElement('div');
+actions.className = 'saved-actions';
+
+const remove = document.createElement('button');
+remove.textContent = 'Excluir';
+remove.className = 'danger';
+remove.onclick = () => {
+if (confirm('Deseja excluir este jogo salvo?')) {
+savedGames.splice(index, 1);
+saveStorage();
+renderSavedGames();
+status.textContent = 'Jogo excluído.';
+}
 };
 
-document.getElementById('loadAll').onclick = () => {
-  if (!savedGames.length) {
-    alert('Você ainda não possui jogos salvos.');
-    return;
-  }
+actions.appendChild(remove);
+box.appendChild(actions);
+savedList.appendChild(box);
+});
 
-  games.value = savedGames.map(game => formatGame(parseGame(game))).join('\n');
-  results.innerHTML = '';
-  status.textContent = 'Todos os jogos foram recuperados!';
+updateSelectionControls();
+}
+
+document.getElementById('selectAll').onchange = (event) => {
+savedList.querySelectorAll('.game-select').forEach((checkbox) => {
+checkbox.checked = event.target.checked;
+});
+updateSelectionControls();
+};
+
+document.getElementById('recoverSelected').onclick = () => {
+const selectedGames = Array.from(savedList.querySelectorAll('.game-select'))
+.filter(checkbox => checkbox.checked)
+.map(checkbox => savedGames[Number(checkbox.closest('.saved-game').dataset.index)]);
+
+if (!selectedGames.length) {
+alert('Selecione pelo menos um jogo para recuperar.');
+return;
+}
+
+games.value = selectedGames.join('\n');
+results.innerHTML = '';
+status.textContent = selectedGames.length +
+' jogo(s) recuperado(s) para a conferência!';
+document.getElementById('savedPanel').open = false;
+document.getElementById('check').scrollIntoView({behavior:'smooth'});
+};
+
+document.getElementById('save').onclick = () => {
+const list = parseLines(games.value);
+
+if (!list.length || list.some(game => !validGame(game))) {
+alert('Cada jogo deve ter de 6 a 20 dezenas diferentes, entre 01 e 60.');
+return;
+}
+
+let added = 0;
+
+list.forEach(game => {
+const formatted = formatGame(game);
+if (!savedGames.includes(formatted)) {
+savedGames.push(formatted);
+added++;
+}
+});
+
+saveStorage();
+renderSavedGames();
+status.textContent = added
+? added + ' jogo(s) salvo(s) com sucesso!'
+: 'Esses jogos já estavam salvos!';
 };
 
 document.getElementById('check').onclick = () => {
-  results.innerHTML = '';
+results.innerHTML = '';
 
-  const list = parseLines(games.value);
-  const drawn = parseGame(draw.value);
+const list = parseLines(games.value);
+const drawn = parseGame(draw.value);
 
-  if (drawn.length !== 6 || !validGame(drawn)) {
-    alert('Digite exatamente seis dezenas diferentes, de 01 a 60.');
-    return;
-  }
+if (drawn.length !== 6 || !validGame(drawn)) {
+alert('Digite exatamente seis dezenas diferentes, de 01 a 60.');
+return;
+}
 
-  if (!list.length || list.some(game => !validGame(game))) {
-    alert('Confira seus jogos: cada linha deve ter de 6 a 20 dezenas únicas.');
-    return;
-  }
+if (!list.length || list.some(game => !validGame(game))) {
+alert('Confira seus jogos: cada linha deve ter de 6 a 20 dezenas únicas.');
+return;
+}
 
-  list.forEach((game, index) => {
-    const hits = game.filter(n => drawn.includes(n)).sort((a,b) => a-b);
+list.forEach((game, index) => {
+const hits = game.filter(n => drawn.includes(n)).sort((a,b) => a-b);
 
-    const box = document.createElement('div');
+const box = document.createElement('div');
 box.className = 'result';
 
 if (hits.length === 4) {
-  box.classList.add('prize4');
+box.classList.add('prize4');
 } else if (hits.length === 5) {
-  box.classList.add('prize5');
+box.classList.add('prize5');
 } else if (hits.length === 6) {
-  box.classList.add('prize6');
+box.classList.add('prize6');
 }
-    const title = document.createElement('strong');
-    title.textContent = 'Jogo ' + (index + 1) + ' — ' + hits.length + ' acertos';
-    box.appendChild(title);
 
-    const line = document.createElement('div');
-    line.style.marginTop = '10px';
+const title = document.createElement('strong');
+title.textContent = 'Jogo ' + (index + 1) + ' — ' + hits.length + ' acertos';
+box.appendChild(title);
 
-    game.forEach(n => {
-      const ball = document.createElement('span');
-      ball.className = 'ball' + (drawn.includes(n) ? ' hit' : '');
-      ball.textContent = String(n).padStart(2, '0');
-      line.appendChild(ball);
-    });
+const line = document.createElement('div');
+line.style.marginTop = '10px';
 
-    box.appendChild(line);
+game.forEach(n => {
+const ball = document.createElement('span');
+ball.className = 'ball' + (drawn.includes(n) ? ' hit' : '');
+ball.textContent = String(n).padStart(2, '0');
+line.appendChild(ball);
+});
 
-    const detail = document.createElement('p');
-    detail.className = 'small';
-    detail.textContent = 'Dezenas acertadas: ' +
-      (hits.map(n => String(n).padStart(2, '0')).join(', ') || 'Nenhuma');
+box.appendChild(line);
 
-    box.appendChild(detail);
-    results.appendChild(box);
-  });
+const detail = document.createElement('p');
+detail.className = 'small';
+detail.textContent = 'Dezenas acertadas: ' +
+(hits.map(n => String(n).padStart(2, '0')).join(', ') || 'Nenhuma');
+
+box.appendChild(detail);
+results.appendChild(box);
+});
 };
 
 document.getElementById('clear').onclick = () => {
-  games.value = '';
-  draw.value = '';
-  results.innerHTML = '';
-  status.textContent = 'Conferência limpa. Seus jogos salvos continuam guardados!';
-  window.scrollTo({top:0,behavior:'smooth'});
+games.value = '';
+draw.value = '';
+results.innerHTML = '';
+status.textContent = 'Conferência limpa. Seus jogos salvos continuam guardados!';
+window.scrollTo({top:0,behavior:'smooth'});
 };
 
 document.getElementById('share').onclick = async () => {
-  if (navigator.share) {
-    try {
-      await navigator.share({title:'Mega Fácil',url:location.href});
-    } catch(e) {}
-  } else {
-    try {
-      await navigator.clipboard.writeText(location.href);
-      alert('Link copiado!');
-    } catch(e) {
-      alert('Copie o endereço do aplicativo no navegador.');
-    }
-  }
+if (navigator.share) {
+try {
+await navigator.share({title:'Mega Fácil',url:location.href});
+} catch(e) {}
+} else {
+try {
+await navigator.clipboard.writeText(location.href);
+alert('Link copiado!');
+} catch(e) {
+alert('Copie o endereço do aplicativo no navegador.');
+}
+}
 };
 
 renderSavedGames();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(console.error);
+navigator.serviceWorker.register('./sw.js').catch(console.error);
 }
 </script>
 </body>

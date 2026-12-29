@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#126b42">
+<meta name="description" content="Mega Fácil - confira seus jogos da Mega-Sena">
+<link rel="manifest" href="manifest.json">
+<title>Mega Fácil</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f2;color:#183326;font-family:Arial,sans-serif}
+header{background:#126b42;color:white;padding:25px 18px;text-align:center}
+header h1{margin:0;font-size:29px}
+header p{margin:8px 0 0}
+main{max-width:550px;margin:auto;padding:16px}
+.card{background:white;padding:18px;border-radius:16px;margin-bottom:15px;box-shadow:0 2px 9px #0000000d}
+h2{font-size:18px;margin-top:0}
+textarea,input{width:100%;padding:13px;border:1px solid #ccd8cf;border-radius:9px;font-size:16px;margin:7px 0}
+textarea{min-height:110px;resize:vertical}
+button{border:0;border-radius:10px;background:#16834e;color:white;padding:14px;font-size:16px;font-weight:bold;width:100%;margin-top:9px}
+button.secondary{background:#e5eee8;color:#126b42}
+button:disabled{opacity:.4}
+.small{font-size:13px;color:#66776b;line-height:1.5}
+.ball{display:inline-flex;width:37px;height:37px;border-radius:50%;align-items:center;justify-content:center;background:#e8eee9;margin:3px;font-weight:bold}
+.ball.hit{background:#16834e;color:white}
+.result{border:1px solid #dce6df;border-radius:12px;padding:13px;margin-top:12px}
+footer{text-align:center;padding:20px;color:#68766c;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>🍀 MEGA FÁCIL</h1>
+<p>Seus jogos conferidos com facilidade!</p>
+</header>
+<main>
+<section class="card">
+<h2>🎟️ Meus jogos</h2>
+<p class="small">Digite um jogo por linha. Aceitamos de 6 até 20 dezenas por aposta.</p>
+<textarea id="games" placeholder="05 12 23 34 45 58"></textarea>
+<button id="save">Salvar meus jogos</button>
+<p class="small" id="status">Seus jogos ficam salvos neste aparelho.</p>
+</section>
+<section class="card">
+<h2>🎯 Resultado do sorteio</h2>
+<p class="small">Digite as seis dezenas sorteadas, separadas por espaço.</p>
+<input id="draw" placeholder="03 17 25 36 44 59">
+<button id="check">Conferir meus jogos</button>
+<div id="results"></div>
+</section>
+<section class="card">
+<h2>📱 Compartilhe o Mega Fácil</h2>
+<p class="small">Convide amigos e familiares para conferir seus jogos.</p>
+<button class="secondary" id="share">Compartilhar aplicativo</button>
+</section>
+</main>
+<footer>
+Mega Fácil — ferramenta independente de conferência.<br>
+Não possui vínculo oficial com a CAIXA. Confirme os resultados e prêmios nos canais oficiais.
+</footer>
+<script>
+const games=document.getElementById('games');
+const draw=document.getElementById('draw');
+const results=document.getElementById('results');
+games.value=localStorage.getItem('megaJogos')||'';
+document.getElementById('save').onclick=()=>{
+localStorage.setItem('megaJogos',games.value);
+document.getElementById('status').textContent='Jogos salvos neste aparelho!';
+};
+function parseLines(){
+return games.value.trim().split(/\n/).filter(Boolean).map(line=>line.trim().split(/[,\s;]+/).map(Number));
+}
+document.getElementById('check').onclick=()=>{
+results.innerHTML='';
+const list=parseLines();
+const drawn=draw.value.trim().split(/[,\s;]+/).map(Number);
+if(drawn.length!==6||drawn.some(n=>!Number.isInteger(n)||n<1||n>60)||new Set(drawn).size!==6){
+alert('Digite exatamente seis dezenas diferentes, de 01 a 60.');
+return;
+}
+if(!list.length||list.some(a=>a.length<6||a.length>20||a.some(n=>!Number.isInteger(n)||n<1||n>60)||new Set(a).size!==a.length)){
+alert('Confira seus jogos: cada linha deve ter de 6 a 20 dezenas únicas.');
+return;
+}
+list.forEach((game,i)=>{
+const hits=game.filter(n=>drawn.includes(n)).sort((a,b)=>a-b);
+const box=document.createElement('div');
+box.className='result';
+const title=document.createElement('strong');
+title.textContent='Jogo '+(i+1)+' — '+hits.length+' acertos';
+box.appendChild(title);
+const line=document.createElement('div');
+line.style.marginTop='10px';
+game.forEach(n=>{
+const ball=document.createElement('span');
+ball.className='ball'+(drawn.includes(n)?' hit':'');
+ball.textContent=String(n).padStart(2,'0');
+line.appendChild(ball);
+});
+box.appendChild(line);
+const detail=document.createElement('p');
+detail.className='small';
+detail.textContent='Dezenas acertadas: '+(hits.map(n=>String(n).padStart(2,'0')).join(', ')||'Nenhuma');
+box.appendChild(detail);
+results.appendChild(box);
+});
+};
+document.getElementById('share').onclick=async()=>{
+if(navigator.share){
+try{await navigator.share({title:'Mega Fácil',url:location.href});}catch(e){}
+}else{
+try{await navigator.clipboard.writeText(location.href);alert('Link copiado!');}
+catch(e){alert('Copie o endereço do aplicativo no navegador.');}
+}
+};
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

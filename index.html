@@ -6,11 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#126b42">
 <meta name="description" content="Mega Fácil - confira seus jogos da Mega-Sena">
-
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-
 <title>Mega Fácil</title>
 
 <style>
@@ -27,29 +25,25 @@ textarea{min-height:110px;resize:vertical}
 button{border:0;border-radius:10px;background:#16834e;color:white;padding:13px;font-size:15px;font-weight:bold;width:100%;margin-top:9px}
 button.secondary{background:#e5eee8;color:#126b42}
 button.danger{background:#f9e8e8;color:#a12626}
-button:disabled{opacity:.4}
 .small{font-size:13px;color:#66776b;line-height:1.5}
 .ball{display:inline-flex;width:37px;height:37px;border-radius:50%;align-items:center;justify-content:center;background:#e8eee9;margin:3px;font-weight:bold}
 .ball.hit{background:#16834e;color:white}
-.result{border:1px solid #dce6df;border-radius:12px;padding:13px;margin-top:12px}
-.saved-game{border:1px solid #dce6df;border-radius:12px;padding:12px;margin-top:10px}
-.saved-numbers{font-weight:bold;letter-spacing:1px;line-height:1.8}
-.saved-actions{display:flex;gap:7px}
-.saved-actions button{flex:1;font-size:13px;padding:11px 5px}
+.result,.saved-game{border:1px solid #dce6df;border-radius:12px;padding:13px;margin-top:12px}
+.saved-numbers{font-weight:bold;line-height:1.9;letter-spacing:1px;overflow-wrap:anywhere}
+.saved-actions{display:flex;gap:8px}
+.saved-actions button{flex:1}
 .empty{text-align:center;padding:15px;color:#66776b;font-size:14px}
 footer{text-align:center;padding:20px;color:#68766c;font-size:12px}
 </style>
 </head>
 
 <body>
-
 <header>
 <h1>🍀 MEGA FÁCIL</h1>
 <p>Seus jogos conferidos com facilidade!</p>
 </header>
 
 <main>
-
 <section class="card">
 <h2>🎟️ Cadastrar meus jogos</h2>
 <p class="small">Digite um jogo por linha. Aceitamos de 6 até 20 dezenas por aposta.</p>
@@ -60,7 +54,7 @@ footer{text-align:center;padding:20px;color:#68766c;font-size:12px}
 
 <section class="card">
 <h2>📂 Meus jogos salvos</h2>
-<p class="small">Aqui você pode recuperar ou excluir qualquer jogo salvo.</p>
+<p class="small">Recupere ou exclua qualquer jogo salvo.</p>
 <div id="savedList"></div>
 <button class="secondary" id="loadAll">Recuperar todos os jogos</button>
 </section>
@@ -79,7 +73,6 @@ footer{text-align:center;padding:20px;color:#68766c;font-size:12px}
 <p class="small">Convide amigos e familiares para conferir seus jogos.</p>
 <button class="secondary" id="share">Compartilhar aplicativo</button>
 </section>
-
 </main>
 
 <footer>
@@ -93,28 +86,14 @@ const draw = document.getElementById('draw');
 const results = document.getElementById('results');
 const savedList = document.getElementById('savedList');
 const status = document.getElementById('status');
-
 const STORAGE_KEY = 'megaJogosLista';
 
-// Recupera os jogos da versão anterior
-let savedGames = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-
-if (!Array.isArray(savedGames)) {
-  const oldGames = localStorage.getItem('megaJogos') || '';
-  savedGames = oldGames.trim()
-    ? oldGames.trim().split(/\n/).filter(Boolean)
-    : [];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(savedGames));
-}
-
-function saveStorage() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(savedGames));
-}
-
-function parseLines(text) {
-  return text.trim().split(/\n/)
-    .filter(line => line.trim())
-    .map(line => line.trim().split(/[,\s;]+/).map(Number));
+// Lê dezenas aceitando espaço, vírgula, ponto e vírgula ou hífen.
+function parseGame(text) {
+  return String(text).trim()
+    .split(/[-,\s;]+/)
+    .filter(Boolean)
+    .map(Number);
 }
 
 function validGame(game) {
@@ -125,7 +104,40 @@ function validGame(game) {
 }
 
 function formatGame(game) {
-  return game.map(n => String(n).padStart(2, '0')).join(' ');
+  return game.map(n => String(n).padStart(2, '0')).join(' - ');
+}
+
+// Recupera os jogos já gravados, inclusive os da versão anterior.
+let savedGames;
+try {
+  savedGames = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+} catch(e) {
+  savedGames = null;
+}
+
+if (!Array.isArray(savedGames)) {
+  const oldGames = localStorage.getItem('megaJogos') || '';
+  savedGames = oldGames.trim()
+    ? oldGames.trim().split(/\n/).filter(Boolean)
+    : [];
+}
+
+// Normaliza os jogos antigos e preserva apenas apostas válidas.
+savedGames = savedGames
+  .map(item => parseGame(item))
+  .filter(validGame)
+  .map(formatGame);
+
+function saveStorage() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(savedGames));
+}
+
+saveStorage();
+
+function parseLines(text) {
+  return text.trim().split(/\n/)
+    .filter(line => line.trim())
+    .map(parseGame);
 }
 
 function renderSavedGames() {
@@ -149,9 +161,7 @@ function renderSavedGames() {
 
     const numbers = document.createElement('p');
     numbers.className = 'saved-numbers';
-    numbers.textContent = formatGame(
-  String(game).trim().split(/[-,\s;]+/).map(Number)
-);
+    numbers.textContent = formatGame(parseGame(game));
     box.appendChild(numbers);
 
     const actions = document.createElement('div');
@@ -160,10 +170,10 @@ function renderSavedGames() {
     const recover = document.createElement('button');
     recover.textContent = 'Recuperar';
     recover.onclick = () => {
-      games.value = String(game).trim().split(/[-,\s;]+/).map(Number).join(' ');
+      games.value = formatGame(parseGame(game));
       results.innerHTML = '';
-      document.getElementById('check').scrollIntoView({behavior:'smooth'});
       status.textContent = 'Jogo ' + (index + 1) + ' recuperado!';
+      document.getElementById('check').scrollIntoView({behavior:'smooth'});
     };
 
     const remove = document.createElement('button');
@@ -189,7 +199,7 @@ document.getElementById('save').onclick = () => {
   const list = parseLines(games.value);
 
   if (!list.length || list.some(game => !validGame(game))) {
-    alert('Confira seus jogos: cada linha deve ter de 6 a 20 dezenas únicas, de 01 a 60.');
+    alert('Cada jogo deve ter de 6 a 20 dezenas diferentes, entre 01 e 60.');
     return;
   }
 
@@ -205,7 +215,6 @@ document.getElementById('save').onclick = () => {
 
   saveStorage();
   renderSavedGames();
-
   status.textContent = added
     ? added + ' jogo(s) salvo(s) com sucesso!'
     : 'Esses jogos já estavam salvos!';
@@ -217,21 +226,18 @@ document.getElementById('loadAll').onclick = () => {
     return;
   }
 
-  games.value = savedGames.join('\n');
+  games.value = savedGames.map(game => formatGame(parseGame(game))).join('\n');
   results.innerHTML = '';
-  document.getElementById('check').scrollIntoView({behavior:'smooth'});
-  status.textContent = 'Todos os jogos salvos foram recuperados!';
+  status.textContent = 'Todos os jogos foram recuperados!';
 };
 
 document.getElementById('check').onclick = () => {
   results.innerHTML = '';
 
   const list = parseLines(games.value);
-  const drawn = draw.value.trim().split(/[,\s;]+/).map(Number);
+  const drawn = parseGame(draw.value);
 
-  if (drawn.length !== 6 ||
-      drawn.some(n => !Number.isInteger(n) || n < 1 || n > 60) ||
-      new Set(drawn).size !== 6) {
+  if (drawn.length !== 6 || !validGame(drawn)) {
     alert('Digite exatamente seis dezenas diferentes, de 01 a 60.');
     return;
   }
@@ -273,19 +279,18 @@ document.getElementById('check').onclick = () => {
   });
 };
 
-// Limpa a conferência sem apagar os jogos salvos
 document.getElementById('clear').onclick = () => {
   games.value = '';
   draw.value = '';
   results.innerHTML = '';
   status.textContent = 'Conferência limpa. Seus jogos salvos continuam guardados!';
-  window.scrollTo({top: 0, behavior: 'smooth'});
+  window.scrollTo({top:0,behavior:'smooth'});
 };
 
 document.getElementById('share').onclick = async () => {
   if (navigator.share) {
     try {
-      await navigator.share({title:'Mega Fácil', url:location.href});
+      await navigator.share({title:'Mega Fácil',url:location.href});
     } catch(e) {}
   } else {
     try {
@@ -303,6 +308,5 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(console.error);
 }
 </script>
-
 </body>
 </html>

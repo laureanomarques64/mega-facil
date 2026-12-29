@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'mega-facil-v2';
+const CACHE_NAME = 'mega-facil-v3';
 
 const FILES = [
   './',

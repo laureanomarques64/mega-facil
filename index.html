@@ -265,8 +265,15 @@ document.getElementById('check').onclick = () => {
     const hits = game.filter(n => drawn.includes(n)).sort((a,b) => a-b);
 
     const box = document.createElement('div');
-    box.className = 'result';
+box.className = 'result';
 
+if (hits.length === 4) {
+  box.classList.add('prize4');
+} else if (hits.length === 5) {
+  box.classList.add('prize5');
+} else if (hits.length === 6) {
+  box.classList.add('prize6');
+}
     const title = document.createElement('strong');
     title.textContent = 'Jogo ' + (index + 1) + ' — ' + hits.length + ' acertos';
     box.appendChild(title);
